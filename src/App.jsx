@@ -67,10 +67,10 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-slate-400">
                 <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
                   <Cpu className="w-3.5 h-3.5" />
-                  Custom 64-Bit Block Cipher (SPN 4 Rounds)
+                  Custom SPN (4 Rounds) / DES (16 Rounds Feistel)
                 </span>
                 <span className="hidden sm:inline text-slate-600">•</span>
-                <span>PKCS#7 • CBC / ECB • Pure JavaScript</span>
+                <span>64-bit Block • PKCS#7 • CBC / ECB • Pure JavaScript</span>
               </div>
             </div>
           </div>
@@ -115,7 +115,7 @@ export default function App() {
 
       {/* Footer Info */}
       <footer className="border-t border-slate-800/70 py-4 text-center text-xs text-slate-500">
-        Implementasi Custom Block Cipher Edukatif (Blok 8-Byte, 4 Putaran AddRoundKey → SubBytes → PermuteBytes) tanpa library kriptografi eksternal.
+        Implementasi Block Cipher Edukatif: Custom SPN (4 Putaran: AddRoundKey → SubBytes → PermuteBytes) & DES (16 Putaran Feistel: IP → 16×Feistel → IP⁻¹) — tanpa library kriptografi eksternal.
       </footer>
 
       {/* Modal Dekripsi */}

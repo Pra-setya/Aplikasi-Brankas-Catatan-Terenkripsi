@@ -11,6 +11,7 @@ import { formatHexSpaced } from '../utils/blockCipher';
 export default function BlockInspector({
   inspection,
   mode,
+  algorithm,
   type = 'encrypt', // 'encrypt' | 'decrypt'
   defaultOpen = false,
   title = 'Lihat Detail Blok',
@@ -20,8 +21,21 @@ export default function BlockInspector({
   if (!inspection) return null;
 
   const isEncrypt = type === 'encrypt';
+  const alg = algorithm || inspection.algorithm || 'CUSTOM_SPN';
+  const isDES = alg === 'DES';
   const sourceBlocks = isEncrypt ? inspection.plaintextBlocksHex : inspection.decryptedBlocksHex;
   const cipherBlocks = inspection.ciphertextBlocksHex || [];
+
+  const algorithmLabel = isDES
+    ? (inspection.algorithmLabel || 'DES (16 Putaran Feistel)')
+    : (inspection.algorithmLabel || 'Custom SPN (4 Putaran)');
+  const stepsText = isDES
+    ? (type === 'decrypt'
+        ? 'IP → L0/R0 → 16 ronde Feistel (subkunci K16 → K1) → L16/R16 → IP⁻¹'
+        : 'IP → L0/R0 → 16 ronde Feistel (subkunci K1 → K16) → L16/R16 → IP⁻¹')
+    : (type === 'decrypt'
+        ? 'Inverse PermuteBytes → Inverse SubBytes → AddRoundKey (4 ronde mundur)'
+        : 'AddRoundKey → SubBytes → PermuteBytes');
 
   return (
     <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 overflow-hidden">
@@ -88,11 +102,33 @@ export default function BlockInspector({
             </div>
 
             <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
-              <div className="text-slate-400 mb-0.5">Mode & Putaran</div>
+              <div className="text-slate-400 mb-0.5">Algoritma, Mode & Putaran</div>
               <div className="text-sm font-semibold text-cyan-300 font-mono">
-                {mode} • {inspection.rounds} Rounds
+                {isDES ? 'DES' : 'Custom SPN'} • {mode} • {inspection.rounds}R
               </div>
             </div>
+          </div>
+
+          {/* Ringkasan Algoritma & Tahapan Proses */}
+          <div className={`rounded-lg border p-3 ${isDES ? 'bg-violet-500/5 border-violet-500/25' : 'bg-sky-500/5 border-sky-500/25'}`}>
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
+              <span className="font-semibold text-slate-100">
+                Algoritma: <span className={isDES ? 'text-violet-300' : 'text-sky-300'}>{algorithmLabel}</span>
+              </span>
+              <span className="text-[11px] font-mono text-slate-400">
+                {isDES ? 'Blok 64-bit • Key 64-bit • 16 subkunci 48-bit' : 'Blok 64-bit • 4 round key 64-bit • SPN'}
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-slate-300 leading-relaxed break-words">
+              {stepsText}
+            </div>
+            {inspection.stepsSummary && inspection.stepsSummary.length > 0 && (
+              <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-400 list-disc list-inside">
+                {inspection.stepsSummary.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Nilai IV untuk Mode CBC */}
@@ -116,12 +152,16 @@ export default function BlockInspector({
             )}
           </div>
 
-          {/* Round Keys dari Key Schedule */}
+          {/* Round Keys / Subkeys dari Key Schedule */}
           {inspection.roundKeysHex && (
             <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-3">
-              <div className="flex items-center gap-1.5 text-slate-400 font-medium mb-2">
+              <div className="flex items-center gap-1.5 text-slate-400 font-medium mb-2 flex-wrap">
                 <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Round Keys (Key Schedule — 4 Putaran × 8 Byte)</span>
+                <span>
+                  {isDES
+                    ? 'Subkunci DES (K1–K16 — Key Schedule PC-1 → Left Shift → PC-2, masing-masing 48-bit / 6 Byte)'
+                    : 'Round Keys (Key Schedule — 4 Putaran × 8 Byte)'}
+                </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {inspection.roundKeysHex.map((rkHex, idx) => (
@@ -129,8 +169,10 @@ export default function BlockInspector({
                     key={idx}
                     className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800/90 font-mono"
                   >
-                    <span className="text-slate-400">RK{idx + 1}:</span>
-                    <span className="text-emerald-300">{formatHexSpaced(rkHex)}</span>
+                    <span className="text-slate-400">{isDES ? `K${idx + 1}` : `RK${idx + 1}`}:</span>
+                    <span className={isDES ? 'text-violet-300 text-[10px]' : 'text-emerald-300'}>
+                      {formatHexSpaced(rkHex)}
+                    </span>
                   </div>
                 ))}
               </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, Eye, EyeOff, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
-import { encryptText } from '../utils/blockCipher';
+import { Lock, Eye, EyeOff, ShieldCheck, Sparkles, AlertCircle, Cpu } from 'lucide-react';
+import { encryptText, ALGORITHMS } from '../utils/cryptoService';
 import BlockInspector from './BlockInspector';
 
 const CATEGORIES = [
@@ -20,12 +20,14 @@ export default function NoteForm({ onSaveNote }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Akun & Password');
   const [content, setContent] = useState('');
+  const [algorithm, setAlgorithm] = useState(ALGORITHMS.CUSTOM_SPN);
   const [mode, setMode] = useState('CBC');
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
   const [lastInspection, setLastInspection] = useState(null);
   const [lastMode, setLastMode] = useState('CBC');
+  const [lastAlgorithm, setLastAlgorithm] = useState(ALGORITHMS.CUSTOM_SPN);
   const [savedNotice, setSavedNotice] = useState('');
 
   const handleSubmit = (e) => {
@@ -47,12 +49,13 @@ export default function NoteForm({ onSaveNote }) {
     }
 
     try {
-      const encrypted = encryptText(content, secretKey, mode);
+      const encrypted = encryptText(content, secretKey, mode, algorithm);
 
       const newNote = {
         id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         title: title.trim(),
         category,
+        algorithm: algorithm,
         mode: encrypted.mode,
         ivHex: encrypted.ivHex,
         ciphertextHex: encrypted.ciphertextHex,
@@ -63,7 +66,8 @@ export default function NoteForm({ onSaveNote }) {
       onSaveNote(newNote);
       setLastInspection(encrypted.inspection);
       setLastMode(encrypted.mode);
-      setSavedNotice(`Catatan "${newNote.title}" berhasil dienkripsi (${encrypted.mode}) dan disimpan ke brankas.`);
+      setLastAlgorithm(algorithm);
+      setSavedNotice(`Catatan "${newNote.title}" berhasil dienkripsi (${algorithm === ALGORITHMS.DES ? 'DES' : 'Custom SPN'} • ${encrypted.mode}) dan disimpan ke brankas.`);
 
       // Reset input rahasia setelah tersimpan agar tidak tertinggal di layar
       setTitle('');
@@ -157,6 +161,44 @@ export default function NoteForm({ onSaveNote }) {
           />
         </div>
 
+        {/* Algoritma Block Cipher */}
+        <div>
+          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+            <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+            Algoritma Block Cipher
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[
+              {
+                value: ALGORITHMS.CUSTOM_SPN,
+                label: 'Custom SPN',
+                sub: '4 Putaran (SPN)',
+                activeClass: 'bg-sky-500/15 border-sky-500 text-sky-300 shadow-sm',
+              },
+              {
+                value: ALGORITHMS.DES,
+                label: 'DES',
+                sub: '16 Putaran Feistel',
+                activeClass: 'bg-violet-500/15 border-violet-500 text-violet-300 shadow-sm',
+              },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setAlgorithm(opt.value)}
+                className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  algorithm === opt.value
+                    ? opt.activeClass
+                    : 'bg-slate-950 border-slate-700/80 text-slate-400 hover:border-slate-600'
+                }`}
+              >
+                <div className="text-sm font-semibold">{opt.label}</div>
+                <div className="text-[11px] opacity-80">{opt.sub}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Mode Operasi & Kunci Rahasia */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -206,8 +248,10 @@ export default function NoteForm({ onSaveNote }) {
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 4 round key.
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+              {algorithm === ALGORITHMS.DES
+                ? 'Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 16 subkunci (K1–K16) melalui PC-1, Left Shift, dan PC-2.'
+                : 'Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 4 round key.'}
             </p>
           </div>
         </div>
@@ -226,6 +270,7 @@ export default function NoteForm({ onSaveNote }) {
             <BlockInspector
               inspection={lastInspection}
               mode={lastMode}
+              algorithm={lastAlgorithm}
               type="encrypt"
               defaultOpen={false}
               title="Lihat Detail Blok (Enkripsi Terakhir)"

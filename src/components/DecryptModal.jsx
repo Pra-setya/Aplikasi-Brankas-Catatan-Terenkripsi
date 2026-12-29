@@ -11,7 +11,8 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import { decryptText, formatHexSpaced } from '../utils/blockCipher';
+import { formatHexSpaced } from '../utils/blockCipher';
+import { decryptText, getAlgorithmLabel, getAlgorithmBadgeColor } from '../utils/cryptoService';
 import BlockInspector from './BlockInspector';
 
 /**
@@ -48,7 +49,7 @@ export default function DecryptModal({ note, onClose }) {
     }
 
     try {
-      const dec = decryptText(note.ciphertextHex, secretKey, note.mode, note.ivHex);
+      const dec = decryptText(note.ciphertextHex, secretKey, note.mode, note.ivHex, note.algorithm);
       setResult(dec);
     } catch (err) {
       setInputError(err.message || 'Gagal menjalankan proses dekripsi.');
@@ -84,8 +85,12 @@ export default function DecryptModal({ note, onClose }) {
               <h3 id="decrypt-modal-title" className="text-base font-semibold text-slate-100">
                 Dekripsi Catatan: {note.title}
               </h3>
-              <p className="text-xs text-slate-400">
-                Kategori: {note.category} • Mode: <span className="font-mono text-cyan-300">{note.mode}</span>
+              <p className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-1">
+                <span>Kategori: {note.category}</span>
+                <span className={`inline-flex px-2 py-0.5 rounded border font-medium ${getAlgorithmBadgeColor(note.algorithm)}`}>
+                  {getAlgorithmLabel(note.algorithm)}
+                </span>
+                <span>Mode: <span className="font-mono text-cyan-300">{note.mode}</span></span>
               </p>
             </div>
           </div>
@@ -238,6 +243,7 @@ export default function DecryptModal({ note, onClose }) {
               <BlockInspector
                 inspection={result.inspection}
                 mode={note.mode}
+                algorithm={note.algorithm}
                 type="decrypt"
                 defaultOpen={false}
                 title="Lihat Detail Blok (Proses Dekripsi)"

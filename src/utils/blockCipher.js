@@ -452,10 +452,13 @@ export function encryptText(plaintext, secretKey, mode = 'CBC') {
   }
 
   return {
+    algorithm: 'CUSTOM_SPN',
     mode: normalizedMode,
     ciphertextHex: bytesToHex(ciphertextBytes),
     ivHex: ivBytes ? bytesToHex(ivBytes) : '',
     inspection: {
+      algorithm: 'CUSTOM_SPN',
+      algorithmLabel: 'Custom SPN (4 Putaran)',
       blockSize: BLOCK_SIZE,
       rounds: NUM_ROUNDS,
       originalByteLength: rawBytes.length,
@@ -466,6 +469,10 @@ export function encryptText(plaintext, secretKey, mode = 'CBC') {
       roundKeysHex: roundKeys.map((rk) => bytesToHex(rk)),
       plaintextBlocksHex,
       ciphertextBlocksHex,
+      stepsSummary: [
+        'Key Schedule: absorpsi UTF-8 key → 4 round key (8 byte)',
+        'Tiap ronde: AddRoundKey (XOR) → SubBytes (S-Box) → PermuteBytes',
+      ],
     },
   };
 }
@@ -559,11 +566,14 @@ export function decryptText(ciphertextHex, secretKey, mode = 'CBC', ivHex = '') 
 
   return {
     success,
+    algorithm: 'CUSTOM_SPN',
     plaintext: success ? decodedPlaintext : '',
     failureReason: success ? '' : failureReason,
     rawDecryptedHex: rawHex,
     rawLossyText,
     inspection: {
+      algorithm: 'CUSTOM_SPN',
+      algorithmLabel: 'Custom SPN (4 Putaran)',
       blockSize: BLOCK_SIZE,
       rounds: NUM_ROUNDS,
       paddedByteLength: paddedPlainBytes.length,

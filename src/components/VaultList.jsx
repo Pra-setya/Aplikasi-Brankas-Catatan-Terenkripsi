@@ -8,8 +8,10 @@ import {
   Clock,
   Shield,
   FileLock2,
+  Cpu,
 } from 'lucide-react';
 import { formatHexSpaced } from '../utils/blockCipher';
+import { getAlgorithmLabel, getAlgorithmBadgeColor } from '../utils/cryptoService';
 
 const CATEGORY_STYLES = {
   'Akun & Password': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
@@ -90,7 +92,7 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
               Brankas Masih Kosong
             </h3>
             <p className="text-xs text-slate-400 max-w-sm">
-              Tambahkan catatan rahasia melalui formulir di samping. Seluruh isi catatan akan dienkripsi dengan Custom 64-bit Block Cipher sebelum disimpan.
+              Tambahkan catatan rahasia melalui formulir di samping.               Seluruh isi catatan akan dienkripsi dengan Custom SPN (4 putaran) atau DES (16 putaran) sebelum disimpan.
             </p>
           </div>
         ) : (
@@ -124,16 +126,26 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
                       </div>
                     </div>
 
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border ${
-                        note.mode === 'CBC'
-                          ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                          : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                      }`}
-                    >
-                      <Shield className="w-3 h-3" />
-                      {note.mode}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {/* Badge Algoritma (Custom SPN / DES) */}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${getAlgorithmBadgeColor(note.algorithm)}`}
+                      >
+                        <Cpu className="w-3 h-3" />
+                        {getAlgorithmLabel(note.algorithm)}
+                      </span>
+                      {/* Badge Mode Operasi (CBC / ECB) */}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border ${
+                          note.mode === 'CBC'
+                            ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                        }`}
+                      >
+                        <Shield className="w-3 h-3" />
+                        {note.mode}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Bukti Data Terenkripsi (IV & Ciphertext) */}
