@@ -20,7 +20,7 @@ export default function NoteForm({ onSaveNote }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Akun & Password');
   const [content, setContent] = useState('');
-  const mode = 'ECB';
+  const [mode, setMode] = useState('CBC');
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
@@ -90,7 +90,7 @@ export default function NoteForm({ onSaveNote }) {
               Tambah Catatan Rahasia
             </h2>
             <p className="text-xs text-slate-400">
-              Isi catatan dienkripsi lokal per blok 8-byte sebelum masuk brankas
+              Isi catatan dienkripsi lokal per blok 8-byte (DES) sebelum masuk brankas
             </p>
           </div>
         </div>
@@ -149,7 +149,7 @@ export default function NoteForm({ onSaveNote }) {
         {/* Isi Catatan Rahasia */}
         <div>
           <label htmlFor="note-content" className="block text-xs font-medium text-slate-300 mb-1.5">
-            Isi Catatan Rahasia <span className="text-slate-500">(Akan dienkripsi UTF-8 → PKCS#7 → Block Cipher)</span>
+            Isi Catatan Rahasia <span className="text-slate-500">(Akan dienkripsi UTF-8 → PKCS#7 → DES)</span>
           </label>
           <textarea
             id="note-content"
@@ -178,19 +178,6 @@ export default function NoteForm({ onSaveNote }) {
             <span className="block text-xs font-medium text-slate-300 mb-1.5">
               Mode Operasi Block Cipher
             </span>
-            <div className="px-3 py-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/40 text-emerald-300">
-              <div className="text-sm font-semibold font-mono">ECB</div>
-              <div className="text-[11px] text-emerald-200/80">Electronic Codebook • tiap blok dienkripsi independen</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Kunci Rahasia */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <span className="block text-xs font-medium text-slate-300 mb-1.5">
-              Mode Operasi Block Cipher
-            </span>
             <div className="grid grid-cols-2 gap-2">
               {['CBC', 'ECB'].map((m) => (
                 <button
@@ -210,34 +197,40 @@ export default function NoteForm({ onSaveNote }) {
                 </button>
               ))}
             </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+              {mode === 'CBC'
+                ? 'CBC memakai IV acak 8-byte dan chaining antar blok.'
+                : 'ECB mengenkripsi tiap blok 8-byte secara independen (tanpa IV).'}
+            </p>
           </div>
+        </div>
 
-          <div>
-            <label htmlFor="note-secret-key" className="block text-xs font-medium text-slate-300 mb-1.5">
-              Kunci Rahasia (Secret Key)
-            </label>
-            <div className="relative">
-              <input
-                id="note-secret-key"
-                type={showKey ? 'text' : 'password'}
-                value={secretKey}
-                onChange={(e) => setSecretKey(e.target.value)}
-                placeholder="Masukkan Secret Key..."
-                className="w-full rounded-xl bg-slate-950 border border-slate-700/80 pl-3.5 pr-11 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((prev) => !prev)}
-                aria-label={showKey ? 'Sembunyikan kunci' : 'Tampilkan kunci'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+        {/* Kunci Rahasia */}
+        <div>
+          <label htmlFor="note-secret-key" className="block text-xs font-medium text-slate-300 mb-1.5">
+            Kunci Rahasia (Secret Key)
+          </label>
+          <div className="relative">
+            <input
+              id="note-secret-key"
+              type={showKey ? 'text' : 'password'}
+              value={secretKey}
+              onChange={(e) => setSecretKey(e.target.value)}
+              placeholder="Masukkan Secret Key..."
+              className="w-full rounded-xl bg-slate-950 border border-slate-700/80 pl-3.5 pr-11 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors font-mono"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((prev) => !prev)}
+              aria-label={showKey ? 'Sembunyikan kunci' : 'Tampilkan kunci'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
           <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
             Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 16 subkunci (K1–K16) melalui PC-1, Left Shift, dan PC-2.
           </p>
-          </div>
         </div>
 
         <button
