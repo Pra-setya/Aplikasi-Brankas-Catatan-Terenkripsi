@@ -20,7 +20,7 @@ export default function NoteForm({ onSaveNote }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Akun & Password');
   const [content, setContent] = useState('');
-  const mode = 'CBC';
+  const mode = 'ECB';
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
@@ -179,8 +179,8 @@ export default function NoteForm({ onSaveNote }) {
               Mode Operasi Block Cipher
             </span>
             <div className="px-3 py-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/40 text-emerald-300">
-              <div className="text-sm font-semibold font-mono">CBC</div>
-              <div className="text-[11px] text-emerald-200/80">Cipher Block Chaining • IV acak 8 byte</div>
+              <div className="text-sm font-semibold font-mono">ECB</div>
+              <div className="text-[11px] text-emerald-200/80">Electronic Codebook • tiap blok dienkripsi independen</div>
             </div>
           </div>
         </div>
