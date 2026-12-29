@@ -20,7 +20,7 @@ export default function NoteForm({ onSaveNote }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Akun & Password');
   const [content, setContent] = useState('');
-  const [mode, setMode] = useState('CBC');
+  const mode = 'CBC';
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
@@ -178,24 +178,9 @@ export default function NoteForm({ onSaveNote }) {
             <span className="block text-xs font-medium text-slate-300 mb-1.5">
               Mode Operasi Block Cipher
             </span>
-            <div className="grid grid-cols-2 gap-2">
-              {['CBC', 'ECB'].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                    mode === m
-                      ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 shadow-sm'
-                      : 'bg-slate-950 border-slate-700/80 text-slate-400 hover:border-slate-600'
-                  }`}
-                >
-                  <div className="text-sm font-semibold font-mono">{m}</div>
-                  <div className="text-[11px] opacity-80">
-                    {m === 'CBC' ? 'Dengan IV acak 8B' : 'Independen per blok'}
-                  </div>
-                </button>
-              ))}
+            <div className="px-3 py-2.5 rounded-xl border bg-emerald-500/10 border-emerald-500/40 text-emerald-300">
+              <div className="text-sm font-semibold font-mono">CBC</div>
+              <div className="text-[11px] text-emerald-200/80">Cipher Block Chaining • IV acak 8 byte</div>
             </div>
           </div>
         </div>
