@@ -10,7 +10,7 @@ import {
   FileLock2,
   Cpu,
 } from 'lucide-react';
-import { formatHexSpaced } from '../utils/blockCipher';
+import { formatHexSpaced, hexToAscii } from '../utils/blockCipher';
 import { getAlgorithmLabel, getAlgorithmBadgeColor } from '../utils/cryptoService';
 
 const CATEGORY_STYLES = {
@@ -34,31 +34,34 @@ function formatTimestamp(isoString) {
 /**
  * Komponen VaultList:
  * Menampilkan daftar catatan yang tersimpan di localStorage dalam kondisi terenkripsi
- * lengkap dengan metadata, IV (untuk mode CBC), dan cuplikan Ciphertext Hex.
+ * lengkap dengan metadata, IV (untuk mode CBC), serta Ciphertext ASCII (utama) dan Hex.
  */
 export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
-  const [copiedId, setCopiedId] = useState(null);
+  const [copied, setCopied] = useState(null); // { id, type: 'ascii'|'hex' } | null
+  const [showHexMap, setShowHexMap] = useState({});
 
-  const handleCopyCiphertext = async (note) => {
+  const copyText = async (text) => {
     try {
-      await navigator.clipboard.writeText(note.ciphertextHex);
-      setCopiedId(note.id);
-      setTimeout(() => {
-        setCopiedId((prev) => (prev === note.id ? null : prev));
-      }, 2000);
+      await navigator.clipboard.writeText(text);
+      return true;
     } catch {
-      // Fallback jika clipboard API tidak tersedia
       const textarea = document.createElement('textarea');
-      textarea.value = note.ciphertextHex;
+      textarea.value = text;
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      setCopiedId(note.id);
-      setTimeout(() => {
-        setCopiedId((prev) => (prev === note.id ? null : prev));
-      }, 2000);
+      return true;
     }
+  };
+
+  const handleCopy = async (note, type) => {
+    const text = type === 'ascii' ? hexToAscii(note.ciphertextHex) : note.ciphertextHex;
+    await copyText(text);
+    setCopied({ id: note.id, type });
+    setTimeout(() => {
+      setCopied((prev) => (prev?.id === note.id && prev?.type === type ? null : prev));
+    }, 2000);
   };
 
   return (
@@ -73,7 +76,7 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
               Brankas Catatan Terenkripsi
             </h2>
             <p className="text-xs text-slate-400">
-              Data tersimpan di <code className="text-cyan-300">localStorage</code> dalam bentuk Ciphertext Hex
+              Tampilan utama Ciphertext <span className="text-cyan-300">ASCII</span>; data disimpan/dekripsi tetap pakai <span className="text-amber-300">Hex</span> di <code className="text-cyan-300">localStorage</code>
             </p>
           </div>
         </div>
@@ -92,17 +95,20 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
               Brankas Masih Kosong
             </h3>
             <p className="text-xs text-slate-400 max-w-sm">
-              Tambahkan catatan rahasia melalui formulir di samping.               Seluruh isi catatan akan dienkripsi dengan Custom SPN (4 putaran) atau DES (16 putaran) sebelum disimpan.
+              Tambahkan catatan rahasia melalui formulir di samping. Seluruh isi catatan akan dienkripsi dengan DES (16 putaran Feistel) sebelum disimpan.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             {notes.map((note) => {
               const catStyle = CATEGORY_STYLES[note.category] || CATEGORY_STYLES['Lainnya'];
-              const isTruncated = note.ciphertextHex.length > 48;
-              const snippetHex = isTruncated
-                ? note.ciphertextHex.slice(0, 48)
-                : note.ciphertextHex;
+              const showHex = !!showHexMap[note.id];
+              const asciiFull = hexToAscii(note.ciphertextHex);
+              const isTruncated = asciiFull.length > 48;
+              const asciiSnippet = isTruncated ? asciiFull.slice(0, 48) : asciiFull;
+              const hexSnippet = note.ciphertextHex.length > 48 ? note.ciphertextHex.slice(0, 48) : note.ciphertextHex;
+              const copiedAscii = copied?.id === note.id && copied?.type === 'ascii';
+              const copiedHex = copied?.id === note.id && copied?.type === 'hex';
 
               return (
                 <article
@@ -127,14 +133,12 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {/* Badge Algoritma (Custom SPN / DES) */}
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${getAlgorithmBadgeColor(note.algorithm)}`}
                       >
                         <Cpu className="w-3 h-3" />
                         {getAlgorithmLabel(note.algorithm)}
                       </span>
-                      {/* Badge Mode Operasi (CBC / ECB) */}
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border ${
                           note.mode === 'CBC'
@@ -161,16 +165,35 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
                       )}
                     </div>
                     <div className="border-t border-slate-800/80 pt-2">
-                      <div className="flex items-center justify-between text-slate-500 mb-1">
-                        <span>Ciphertext (Hex):</span>
+                      <div className="flex items-center justify-between text-slate-500 mb-1 gap-2">
+                        <span>Ciphertext (ASCII, 8-bit/karakter):</span>
                         <span className="text-[11px] text-slate-500">
                           {note.ciphertextHex.length / 2} byte ({Math.ceil(note.ciphertextHex.length / 16)} blok)
                         </span>
                       </div>
-                      <div className="text-cyan-300 break-all leading-relaxed">
-                        {formatHexSpaced(snippetHex)}
+                      <div className="text-cyan-300 break-all leading-relaxed whitespace-pre-wrap">
+                        {asciiSnippet}
                         {isTruncated && <span className="text-slate-500"> ...</span>}
                       </div>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500">Byte non-printable ditampilkan sebagai “.”</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowHexMap((prev) => ({ ...prev, [note.id]: !prev[note.id] }))}
+                          className="text-[11px] px-2 py-1 rounded-md border border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-700 cursor-pointer"
+                        >
+                          {showHex ? 'Sembunyikan Hex' : 'Tampilkan Hex'}
+                        </button>
+                      </div>
+                      {showHex && (
+                        <div className="mt-2 pt-2 border-t border-slate-800/70">
+                          <div className="text-slate-500 mb-1">Ciphertext (Hex):</div>
+                          <div className="text-amber-300 break-all leading-relaxed">
+                            {formatHexSpaced(hexSnippet)}
+                            {note.ciphertextHex.length > 48 && <span className="text-slate-500"> ...</span>}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -187,20 +210,20 @@ export default function VaultList({ notes, onOpenDecrypt, onDeleteNote }) {
 
                     <button
                       type="button"
-                      onClick={() => handleCopyCiphertext(note)}
+                      onClick={() => handleCopy(note, 'ascii')}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
                     >
-                      {copiedId === note.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-emerald-300">Tersalin</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Salin Ciphertext</span>
-                        </>
-                      )}
+                      {copiedAscii ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span className={copiedAscii ? 'text-emerald-300' : ''}>{copiedAscii ? 'ASCII Tersalin' : 'Salin ASCII'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(note, 'hex')}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
+                    >
+                      {copiedHex ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span className={copiedHex ? 'text-emerald-300' : ''}>{copiedHex ? 'Hex Tersalin' : 'Salin Hex'}</span>
                     </button>
 
                     <button

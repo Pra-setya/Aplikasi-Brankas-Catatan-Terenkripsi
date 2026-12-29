@@ -114,6 +114,32 @@ export function hexToBytes(hex) {
 }
 
 /**
+ * Mengonversi Uint8Array menjadi representasi ASCII (8-bit per karakter).
+ * Byte non-printable (di luar 32..126) ditampilkan sebagai '.' agar aman di UI.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
+export function bytesToAscii(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    out += b >= 32 && b <= 126 ? String.fromCharCode(b) : '.';
+  }
+  return out;
+}
+
+/**
+ * Mengonversi string Hexadecimal menjadi representasi ASCII (8-bit per karakter).
+ * Byte non-printable (di luar 32..126) ditampilkan sebagai '.' agar aman di UI.
+ * @param {string} hex
+ * @returns {string}
+ */
+export function hexToAscii(hex) {
+  if (!hex) return '';
+  return bytesToAscii(hexToBytes(hex));
+}
+
+/**
  * Memecah data byte (atau hex) menjadi array blok hex 8-byte untuk inspeksi visual.
  * @param {Uint8Array|string} input
  * @returns {string[]} Array blok hex (masing-masing 16 karakter hex = 8 byte)

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Layers, ChevronDown, ChevronUp, KeyRound, Binary, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { formatHexSpaced } from '../utils/blockCipher';
+import { formatHexSpaced, hexToAscii } from '../utils/blockCipher';
 
 /**
  * Komponen BlockInspector:
  * Menampilkan rincian teknis proses Block Cipher per blok 8-byte (64-bit),
- * termasuk jumlah blok, byte padding PKCS#7, nilai IV (jika CBC), round keys,
- * dan pemecahan blok dalam format Hexadecimal.
+ * termasuk jumlah blok, byte padding PKCS#7, nilai IV (jika CBC), subkunci,
+ * serta pemecahan blok dalam format Hex dan ASCII (8-bit/karakter).
  */
 export default function BlockInspector({
   inspection,
@@ -21,21 +21,13 @@ export default function BlockInspector({
   if (!inspection) return null;
 
   const isEncrypt = type === 'encrypt';
-  const alg = algorithm || inspection.algorithm || 'CUSTOM_SPN';
-  const isDES = alg === 'DES';
   const sourceBlocks = isEncrypt ? inspection.plaintextBlocksHex : inspection.decryptedBlocksHex;
   const cipherBlocks = inspection.ciphertextBlocksHex || [];
 
-  const algorithmLabel = isDES
-    ? (inspection.algorithmLabel || 'DES (16 Putaran Feistel)')
-    : (inspection.algorithmLabel || 'Custom SPN (4 Putaran)');
-  const stepsText = isDES
-    ? (type === 'decrypt'
-        ? 'IP → L0/R0 → 16 ronde Feistel (subkunci K16 → K1) → L16/R16 → IP⁻¹'
-        : 'IP → L0/R0 → 16 ronde Feistel (subkunci K1 → K16) → L16/R16 → IP⁻¹')
-    : (type === 'decrypt'
-        ? 'Inverse PermuteBytes → Inverse SubBytes → AddRoundKey (4 ronde mundur)'
-        : 'AddRoundKey → SubBytes → PermuteBytes');
+  const algorithmLabel = inspection.algorithmLabel || 'DES (16 Putaran Feistel)';
+  const stepsText = isEncrypt
+    ? 'IP → L0/R0 → 16 ronde Feistel (subkunci K1 → K16) → L16/R16 → IP⁻¹'
+    : 'IP → L0/R0 → 16 ronde Feistel (subkunci K16 → K1) → L16/R16 → IP⁻¹';
 
   return (
     <div className="rounded-xl border border-slate-700/80 bg-slate-900/70 overflow-hidden">
@@ -104,19 +96,19 @@ export default function BlockInspector({
             <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
               <div className="text-slate-400 mb-0.5">Algoritma, Mode & Putaran</div>
               <div className="text-sm font-semibold text-cyan-300 font-mono">
-                {isDES ? 'DES' : 'Custom SPN'} • {mode} • {inspection.rounds}R
+                DES • {mode} • {inspection.rounds}R
               </div>
             </div>
           </div>
 
           {/* Ringkasan Algoritma & Tahapan Proses */}
-          <div className={`rounded-lg border p-3 ${isDES ? 'bg-violet-500/5 border-violet-500/25' : 'bg-sky-500/5 border-sky-500/25'}`}>
+          <div className="rounded-lg border p-3 bg-violet-500/5 border-violet-500/25">
             <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
               <span className="font-semibold text-slate-100">
-                Algoritma: <span className={isDES ? 'text-violet-300' : 'text-sky-300'}>{algorithmLabel}</span>
+                Algoritma: <span className="text-violet-300">{algorithmLabel}</span>
               </span>
               <span className="text-[11px] font-mono text-slate-400">
-                {isDES ? 'Blok 64-bit • Key 64-bit • 16 subkunci 48-bit' : 'Blok 64-bit • 4 round key 64-bit • SPN'}
+                Blok 64-bit • Key 64-bit • 16 subkunci 48-bit
               </span>
             </div>
             <div className="text-[11px] font-mono text-slate-300 leading-relaxed break-words">
@@ -142,8 +134,13 @@ export default function BlockInspector({
               </span>
             </div>
             {mode === 'CBC' && inspection.ivHex ? (
-              <div className="font-mono text-amber-300 tracking-wider break-all">
-                {formatHexSpaced(inspection.ivHex)}
+              <div className="space-y-1">
+                <div className="font-mono text-amber-300 tracking-wider break-all">
+                  <span className="text-slate-500 mr-2">Hex:</span>{formatHexSpaced(inspection.ivHex)}
+                </div>
+                <div className="font-mono text-cyan-300 break-all">
+                  <span className="text-slate-500 mr-2">ASCII:</span>{hexToAscii(inspection.ivHex)}
+                </div>
               </div>
             ) : (
               <div className="font-mono text-slate-500 italic">
@@ -152,16 +149,12 @@ export default function BlockInspector({
             )}
           </div>
 
-          {/* Round Keys / Subkeys dari Key Schedule */}
+          {/* Subkunci DES dari Key Schedule */}
           {inspection.roundKeysHex && (
             <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-3">
               <div className="flex items-center gap-1.5 text-slate-400 font-medium mb-2 flex-wrap">
                 <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
-                <span>
-                  {isDES
-                    ? 'Subkunci DES (K1–K16 — Key Schedule PC-1 → Left Shift → PC-2, masing-masing 48-bit / 6 Byte)'
-                    : 'Round Keys (Key Schedule — 4 Putaran × 8 Byte)'}
-                </span>
+                <span>Subkunci DES (K1–K16 — PC-1 → Left Shift → PC-2, masing-masing 48-bit / 6 Byte)</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {inspection.roundKeysHex.map((rkHex, idx) => (
@@ -169,23 +162,21 @@ export default function BlockInspector({
                     key={idx}
                     className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800/90 font-mono"
                   >
-                    <span className="text-slate-400">{isDES ? `K${idx + 1}` : `RK${idx + 1}`}:</span>
-                    <span className={isDES ? 'text-violet-300 text-[10px]' : 'text-emerald-300'}>
-                      {formatHexSpaced(rkHex)}
-                    </span>
+                    <span className="text-slate-400">K{idx + 1}:</span>
+                    <span className="text-violet-300 text-[10px]">{formatHexSpaced(rkHex)}</span>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Pemecahan Blok Hex */}
+          {/* Pemecahan Blok Hex + ASCII */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-slate-300 font-medium">
               <Binary className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Pemecahan Blok Ciphertext &amp; {isEncrypt ? 'Plaintext (Padded)' : 'Hasil Dekripsi'} (Hex)</span>
+              <span>Pemecahan Blok {isEncrypt ? 'Plaintext (Padded)' : 'Hasil Dekripsi'} &amp; Ciphertext (Hex + ASCII)</span>
             </div>
-            <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+            <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
               {cipherBlocks.map((cHex, idx) => {
                 const pHex = sourceBlocks?.[idx] || '';
                 return (
@@ -200,21 +191,24 @@ export default function BlockInspector({
                       <span className="text-[11px] text-slate-500">8 byte (64-bit)</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                      <div>
-                        <span className="text-slate-500 block mb-0.5">
+                      <div className="space-y-1">
+                        <span className="text-slate-500 block">
                           {isEncrypt ? 'Plaintext + Padding:' : 'Hasil Dekripsi Blok:'}
                         </span>
-                        <span className="text-slate-200 break-all">{formatHexSpaced(pHex)}</span>
+                        <div className="text-slate-200 break-all"><span className="text-slate-500">Hex: </span>{formatHexSpaced(pHex)}</div>
+                        <div className="text-emerald-300 break-all"><span className="text-slate-500">ASCII: </span>{hexToAscii(pHex)}</div>
                       </div>
-                      <div>
-                        <span className="text-slate-500 block mb-0.5">Ciphertext Blok:</span>
-                        <span className="text-cyan-300 break-all">{formatHexSpaced(cHex)}</span>
+                      <div className="space-y-1">
+                        <span className="text-slate-500 block">Ciphertext Blok:</span>
+                        <div className="text-amber-300 break-all"><span className="text-slate-500">Hex: </span>{formatHexSpaced(cHex)}</div>
+                        <div className="text-cyan-300 break-all whitespace-pre-wrap"><span className="text-slate-500">ASCII: </span>{hexToAscii(cHex)}</div>
                       </div>
                     </div>
                   </div>
                 );
               })}
             </div>
+            <p className="text-[11px] text-slate-500">Catatan: ASCII ditampilkan per byte (8-bit). Byte non-printable diganti “.” agar aman di UI; data asli tetap disimpan sebagai Hex.</p>
           </div>
         </div>
       )}

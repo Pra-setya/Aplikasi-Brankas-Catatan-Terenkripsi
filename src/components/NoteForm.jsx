@@ -13,21 +13,20 @@ const CATEGORIES = [
 /**
  * Komponen NoteForm:
  * Form input untuk membuat catatan baru, memilih mode operasi (CBC/ECB),
- * memasukkan Secret Key, lalu mengenkripsi menggunakan Custom Block Cipher
+ * memasukkan Secret Key, lalu mengenkripsi menggunakan DES (16 putaran Feistel)
  * sebelum disimpan ke brankas (localStorage).
  */
 export default function NoteForm({ onSaveNote }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Akun & Password');
   const [content, setContent] = useState('');
-  const [algorithm, setAlgorithm] = useState(ALGORITHMS.CUSTOM_SPN);
   const [mode, setMode] = useState('CBC');
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
   const [lastInspection, setLastInspection] = useState(null);
   const [lastMode, setLastMode] = useState('CBC');
-  const [lastAlgorithm, setLastAlgorithm] = useState(ALGORITHMS.CUSTOM_SPN);
+  const [lastAlgorithm, setLastAlgorithm] = useState(ALGORITHMS.DES);
   const [savedNotice, setSavedNotice] = useState('');
 
   const handleSubmit = (e) => {
@@ -49,13 +48,14 @@ export default function NoteForm({ onSaveNote }) {
     }
 
     try {
+      const algorithm = ALGORITHMS.DES;
       const encrypted = encryptText(content, secretKey, mode, algorithm);
 
       const newNote = {
         id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         title: title.trim(),
         category,
-        algorithm: algorithm,
+        algorithm,
         mode: encrypted.mode,
         ivHex: encrypted.ivHex,
         ciphertextHex: encrypted.ciphertextHex,
@@ -67,7 +67,7 @@ export default function NoteForm({ onSaveNote }) {
       setLastInspection(encrypted.inspection);
       setLastMode(encrypted.mode);
       setLastAlgorithm(algorithm);
-      setSavedNotice(`Catatan "${newNote.title}" berhasil dienkripsi (${algorithm === ALGORITHMS.DES ? 'DES' : 'Custom SPN'} • ${encrypted.mode}) dan disimpan ke brankas.`);
+      setSavedNotice(`Catatan "${newNote.title}" berhasil dienkripsi (DES • ${encrypted.mode}) dan disimpan ke brankas.`);
 
       // Reset input rahasia setelah tersimpan agar tidak tertinggal di layar
       setTitle('');
@@ -161,45 +161,46 @@ export default function NoteForm({ onSaveNote }) {
           />
         </div>
 
-        {/* Algoritma Block Cipher */}
-        <div>
-          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
-            <Cpu className="w-3.5 h-3.5 text-cyan-400" />
-            Algoritma Block Cipher
-          </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {[
-              {
-                value: ALGORITHMS.CUSTOM_SPN,
-                label: 'Custom SPN',
-                sub: '4 Putaran (SPN)',
-                activeClass: 'bg-sky-500/15 border-sky-500 text-sky-300 shadow-sm',
-              },
-              {
-                value: ALGORITHMS.DES,
-                label: 'DES',
-                sub: '16 Putaran Feistel',
-                activeClass: 'bg-violet-500/15 border-violet-500 text-violet-300 shadow-sm',
-              },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setAlgorithm(opt.value)}
-                className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  algorithm === opt.value
-                    ? opt.activeClass
-                    : 'bg-slate-950 border-slate-700/80 text-slate-400 hover:border-slate-600'
-                }`}
-              >
-                <div className="text-sm font-semibold">{opt.label}</div>
-                <div className="text-[11px] opacity-80">{opt.sub}</div>
-              </button>
-            ))}
+        {/* Algoritma & Mode Operasi */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+              <Cpu className="w-3.5 h-3.5 text-violet-400" />
+              Algoritma Block Cipher
+            </span>
+            <div className="px-3 py-2.5 rounded-xl border bg-violet-500/10 border-violet-500/40 text-violet-200">
+              <div className="text-sm font-semibold">DES (Data Encryption Standard)</div>
+              <div className="text-[11px] text-violet-200/80">16 Putaran Feistel • IP → 16×Feistel → IP⁻¹</div>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-slate-300 mb-1.5">
+              Mode Operasi Block Cipher
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {['CBC', 'ECB'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    mode === m
+                      ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 shadow-sm'
+                      : 'bg-slate-950 border-slate-700/80 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="text-sm font-semibold font-mono">{m}</div>
+                  <div className="text-[11px] opacity-80">
+                    {m === 'CBC' ? 'Dengan IV acak 8B' : 'Independen per blok'}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Mode Operasi & Kunci Rahasia */}
+        {/* Kunci Rahasia */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <span className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -248,11 +249,9 @@ export default function NoteForm({ onSaveNote }) {
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
-              {algorithm === ALGORITHMS.DES
-                ? 'Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 16 subkunci (K1–K16) melalui PC-1, Left Shift, dan PC-2.'
-                : 'Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 4 round key.'}
-            </p>
+          <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+            Kunci tidak pernah disimpan di brankas; hanya dipakai membentuk 16 subkunci (K1–K16) melalui PC-1, Left Shift, dan PC-2.
+          </p>
           </div>
         </div>
 
